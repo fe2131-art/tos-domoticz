@@ -1,0 +1,73 @@
+version: "3.8"
+
+services:
+  domoticz-fe2131art:
+    # Official Domoticz image, stable release 2026.4
+    # (image tag 2026.4; home automation system,
+    # GPL-3.0, web port 8080). This is the upstream
+    # project's own "domoticz/domoticz" image on
+    # Docker Hub, published for amd64 and arm64. The
+    # pinned tag is the stable release: upstream's
+    # "latest" tag tracks the beta channel, so it is
+    # deliberately not used.
+    image: domoticz/domoticz:2026.4
+    container_name: domoticz-fe2131art
+    hostname: domoticz
+    restart: unless-stopped
+    volumes:
+      # Everything lives under /opt/domoticz/userdata,
+      # the image's own declared VOLUME: the embedded
+      # SQLite database (domoticz.db) with devices,
+      # settings and history. Mounting the TOS data
+      # folder there keeps all of it in that single
+      # folder; back it up with the rest of the NAS
+      # data.
+      - /Volume1/DockerAppData/domoticz-fe2131art/data:/opt/domoticz/userdata
+    # Web interface (Domoticz listens on port 8080
+    # inside the container). The image also exposes
+    # 443 for its built-in HTTPS with a bundled
+    # self-signed certificate, and Domoticz listens
+    # on 6144 for device sharing; neither is
+    # published, and the .lang discloses this.
+    ports:
+      - "18144:8080"
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+    # No user: override — the image runs as root as
+    # upstream ships it (no User in the image config).
+    # No entrypoint/command override — the image's
+    # own entrypoint starts Domoticz itself. No
+    # external database is needed: the embedded
+    # SQLite database in the data folder is used by
+    # default. No devices are passed through, so USB
+    # serial dongles connected to the NAS cannot be
+    # used directly; the .lang discloses this.
+    #
+    # Authentication: no account or default password
+    # is packaged and no admin password environment
+    # variable is set. On first start Domoticz
+    # presents a setup wizard to create the
+    # administrator account; the owner must complete
+    # it immediately after installing, before anyone
+    # else. TOS serves the app over plain HTTP, so
+    # credentials travel unencrypted on the LAN. The
+    # .lang says to complete the setup immediately,
+    # use it only on a trusted LAN and never expose
+    # it to the internet, in all 26 languages.
+    healthcheck:
+      # The image ships no HEALTHCHECK (and no Python
+      # binary — the /opt/venv python symlink dangles;
+      # plugins use the embedded libpython). Probe the
+      # web root on loopback with the image's curl,
+      # with proxy variables unset so they cannot
+      # divert it.
+      test: ["CMD-SHELL", "env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY curl -fsS --max-time 4 http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+x-app-meta:
+  web:
+    port: 18144
+    protocol: http
