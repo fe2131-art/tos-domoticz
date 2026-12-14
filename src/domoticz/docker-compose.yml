@@ -12,16 +12,18 @@ services:
     # deliberately not used.
     image: domoticz/domoticz:2026.4
     container_name: __APP_ID__
+    # Non-root (V1 remediation 2026-12-14): runs as 1000:1000.
+    user: "1000:1000"
     hostname: domoticz
     restart: unless-stopped
+    # Everything lives under /opt/domoticz/userdata,
+    # the image's own declared VOLUME: the embedded
+    # SQLite database (domoticz.db) with devices,
+    # settings and history. Mounting the TOS data
+    # folder there keeps all of it in that single
+    # folder; back it up with the rest of the NAS
+    # data.
     volumes:
-      # Everything lives under /opt/domoticz/userdata,
-      # the image's own declared VOLUME: the embedded
-      # SQLite database (domoticz.db) with devices,
-      # settings and history. Mounting the TOS data
-      # folder there keeps all of it in that single
-      # folder; back it up with the rest of the NAS
-      # data.
       - /Volume1/DockerAppData/__APP_ID__/data:/opt/domoticz/userdata
     # Web interface (Domoticz listens on port 8080
     # inside the container). The image also exposes
@@ -33,7 +35,7 @@ services:
       - "18144:8080"
     environment:
       - TZ=${TZ:-Asia/Shanghai}
-    # No user: override — the image runs as root as
+    # V1 remediation 2026-12-14: user: now set explicitly in this file (previously no user field) — the image runs as root as
     # upstream ships it (no User in the image config).
     # No entrypoint/command override — the image's
     # own entrypoint starts Domoticz itself. No
